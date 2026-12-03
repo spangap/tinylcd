@@ -195,6 +195,15 @@ static uint8_t tinylcdByteCb(u8x8_t* u8x8, uint8_t msg, uint8_t arg_int, void* a
 {
     switch (msg) {
     case U8X8_MSG_BYTE_INIT: {
+#if CONFIG_TINYLCD_I2C_PORT >= 0
+        /* The panel shares its wires with other chips, on a bus the board
+         * brought up in its start band: adopt it rather than put a second
+         * master on the same two lines. */
+        if (i2c_master_get_bus_handle(CONFIG_TINYLCD_I2C_PORT, &s_i2cBus) != ESP_OK) {
+            warn("no i2c bus on port %d to share with the panel", CONFIG_TINYLCD_I2C_PORT);
+            return 0;
+        }
+#else
         i2c_master_bus_config_t bus = {};
         bus.i2c_port          = -1;   /* any free controller */
         bus.sda_io_num        = (gpio_num_t)CONFIG_TINYLCD_SDA_PIN;
@@ -203,6 +212,7 @@ static uint8_t tinylcdByteCb(u8x8_t* u8x8, uint8_t msg, uint8_t arg_int, void* a
         bus.glitch_ignore_cnt = 7;
         bus.flags.enable_internal_pullup = SPANGAP_I2C_PULLUP;
         if (i2c_new_master_bus(&bus, &s_i2cBus) != ESP_OK) return 0;
+#endif
         i2c_device_config_t dev = {};
         dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
         dev.device_address  = u8x8_GetI2CAddress(u8x8) >> 1;   /* u8g2 keeps it shifted */

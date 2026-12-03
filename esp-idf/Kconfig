@@ -13,6 +13,17 @@ config TINYLCD_SCL_PIN
     int "OLED I2C SCL GPIO (-1 = no panel)"
     default -1
 
+config TINYLCD_I2C_PORT
+    int "I2C controller the panel's bus already lives on (-1 = create one)"
+    default -1
+    help
+      For a panel that shares its wires with other chips — an RTC, a
+      haptic driver — on a bus the board brings up itself, in its start
+      band, before this service runs. Naming that controller makes the
+      panel adopt the bus instead of putting a second master on the same
+      two wires. The pins above still describe the wiring and are still
+      what marks the panel present.
+
 config TINYLCD_RST_PIN
     int "OLED reset GPIO (-1 = none)"
     default -1

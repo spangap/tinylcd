@@ -171,13 +171,16 @@ arrangement as rns' bzip2). It is REQUIRES-public from tinylcd because
 
 ## I2C bus ownership
 
-The task creates its own `i2c_master` bus on `CONFIG_TINYLCD_SDA/SCL_PIN`
-(port -1 = any free controller). That is correct for the current boards, where
-the OLED is alone on its header pins — but `i2c_new_master_bus` on an
-already-claimed port is a conflict, so a future board sharing the OLED bus
-with other devices (RTC, IMU) needs the T-Deck arrangement instead: the board
-owns the bus and exposes an accessor, and tinylcd grows a way to accept a
-handle. Don't paper over it with a second bus on the same pins.
+With `CONFIG_TINYLCD_I2C_PORT` at -1 the task creates its own `i2c_master`
+bus on `CONFIG_TINYLCD_SDA/SCL_PIN` (any free controller) — right where the
+OLED is alone on its pins. Where it shares them with other chips (an RTC, a
+haptic driver), the board brings the bus up once in its start band and names
+the controller; the task then adopts it with `i2c_master_get_bus_handle`, the
+same arrangement `rtc` and `haptic` use. Two masters on the same two wires is
+never an option: the SoC allows it and the wires do not.
+
+On an adopted bus the fault recovery's `i2c_master_bus_reset` resets the
+shared bus, which the other chips on it ride out as one failed transfer.
 
 ## Failure containment
 

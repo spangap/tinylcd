@@ -89,6 +89,7 @@ is a single `itsPoll()` deadline loop.
 | Key | Meaning |
 |---|---|
 | `CONFIG_TINYLCD_SDA_PIN` / `SCL_PIN` | OLED I2C pins; either -1 = no panel, all no-ops |
+| `CONFIG_TINYLCD_I2C_PORT` | controller of a bus the board already brought up, to adopt; -1 = create one |
 | `CONFIG_TINYLCD_RST_PIN` | panel reset GPIO, -1 = none |
 | `CONFIG_TINYLCD_I2C_ADDR` | 7-bit address, default 0x3C |
 | `CONFIG_TINYLCD_SSD1306` / `SH1106` | controller choice (0.96" vs 1.3" panels) |
@@ -96,9 +97,10 @@ is a single `itsPoll()` deadline loop.
 | `CONFIG_TINYLCD_SPLASH_MS` | splash duration |
 | `CONFIG_TINYLCD_PAGE_INDICATOR` | seed for `s.tinylcd.page_indicator` (default 1) — boards set it so the dots default to the button's side |
 
-tinylcd owns the I2C bus on those pins (created with the `i2c_master` driver,
-any free controller). A board with other devices on the same physical bus
-cannot use tinylcd as-is — see [INTERNALS.md](INTERNALS.md).
+tinylcd creates the I2C bus on those pins (with the `i2c_master` driver, any
+free controller), unless `CONFIG_TINYLCD_I2C_PORT` names a controller: then the
+panel shares a bus the board brought up for every chip on it — see
+[INTERNALS.md](INTERNALS.md).
 
 A click is a 30–500 ms press (next page; clicks under 350 ms apart group into
 double/triple events for the page); holding past 500 ms puts the screen to
