@@ -51,6 +51,18 @@ config TINYLCD_SH1106
 
 endchoice
 
+config TINYLCD_CANVAS
+    bool "Display only: one canvas, no pages, no button"
+    default n
+    help
+      For a build whose firmware owns the screen. The page ring is off —
+      tinylcdAddPage() registers nothing, so the status pages other straddles
+      contribute are never shown — and the button is left alone (no
+      interrupt, no pull-up), so the board's button is free for the firmware.
+      What is shown is the one callback given to tinylcdCanvas(). No splash,
+      no page dots, and no standby timeout, since there is no button to wake
+      the screen with; tinylcd.active still switches it.
+
 config TINYLCD_BUTTON_PIN
     int "Page-advance button GPIO (-1 = none)"
     default -1

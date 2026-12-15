@@ -92,6 +92,13 @@ typedef void (*tinylcd_fn_t)(void* arg);
 tinylcd_page_t tinylcdAddPage(const char* name, tinylcd_draw_cb_t cb,
                               int refreshMs = 0);
 
+/** The screen as a firmware-owned canvas: register the one callback that
+ *  draws it. With CONFIG_TINYLCD_CANVAS this is the only thing ever shown
+ *  (tinylcdAddPage registers nothing); without it, it is an ordinary page.
+ *  Redraw with tinylcdDraw(handle) or by refreshMs; the callback contract is
+ *  tinylcd_draw_cb_t's. Returns the handle. */
+tinylcd_page_t tinylcdCanvas(tinylcd_draw_cb_t cb, int refreshMs = 0);
+
 /** Step to the next / previous page (wraps). Safe from any task. */
 void tinylcdPageNext(void);
 void tinylcdPagePrev(void);

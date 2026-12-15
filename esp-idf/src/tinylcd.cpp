@@ -79,7 +79,27 @@ static void tinylcdWake(void)
     if (s_task) xTaskNotifyGive(s_task);
 }
 
+#ifdef CONFIG_TINYLCD_CANVAS
+#define TINYLCD_CANVAS_MODE 1
+#else
+#define TINYLCD_CANVAS_MODE 0
+#endif
+
+static tinylcd_page_t addPage(const char* name, tinylcd_draw_cb_t cb, int refreshMs);
+
 tinylcd_page_t tinylcdAddPage(const char* name, tinylcd_draw_cb_t cb, int refreshMs)
+{
+    /* In canvas mode the firmware owns the screen: status pages are declined. */
+    if (TINYLCD_CANVAS_MODE) return TINYLCD_NO_PAGE;
+    return addPage(name, cb, refreshMs);
+}
+
+tinylcd_page_t tinylcdCanvas(tinylcd_draw_cb_t cb, int refreshMs)
+{
+    return addPage("canvas", cb, refreshMs);
+}
+
+static tinylcd_page_t addPage(const char* name, tinylcd_draw_cb_t cb, int refreshMs)
 {
     tinylcd_page_t h = TINYLCD_NO_PAGE;
     portENTER_CRITICAL(&s_lock);
@@ -94,8 +114,10 @@ tinylcd_page_t tinylcdAddPage(const char* name, tinylcd_draw_cb_t cb, int refres
         err("page table full (%d), '%s' dropped", TINYLCD_MAX_PAGES, name);
         return h;
     }
-    /* A new page changes the dot row of whatever is on screen. */
+    /* A new page changes the dot row of whatever is on screen; the first one,
+     * with no splash phase to end, is what the task wakes up to show. */
     if (s_current.load() != TINYLCD_NO_PAGE) tinylcdDraw(s_current.load());
+    else                                     tinylcdWake();
     return h;
 }
 
@@ -392,7 +414,7 @@ enum btn_act_t {
     BTN_WAKE,    /* press started with the screen off: wake (press absorbed) */
 };
 
-#if CONFIG_TINYLCD_BUTTON_PIN >= 0
+#if CONFIG_TINYLCD_BUTTON_PIN >= 0 && !TINYLCD_CANVAS_MODE
 
 /* The trigger is LOW_LEVEL, not ANYEDGE, because the button must work through
  * automatic light sleep: CONFIG_PM_SLP_DISABLE_GPIO isolates pins on sleep
@@ -559,7 +581,7 @@ static void tinylcdTaskFn(void* arg)
     if (s_standby < 0) {
         screenSet(false);   /* -1 boots dark (button wakes), -2 parks for good */
     } else {
-        render(true);
+        if (!TINYLCD_CANVAS_MODE) render(true);
     }
     storageSet("tinylcd.active", s_screenOn ? 1 : 0);   /* seed the key */
     info("up: %s %dx%d sda=%d scl=%d, splash %d ms, standby %d", ctrl, 128, 64,
@@ -577,7 +599,7 @@ static void tinylcdTaskFn(void* arg)
     }
 
     uint32_t splashUntil = millis() + (s_screenOn ? CONFIG_TINYLCD_SPLASH_MS : 0);
-    bool     splash      = s_screenOn;   /* dark boots skip the splash phase */
+    bool     splash      = s_screenOn && !TINYLCD_CANVAS_MODE;   /* dark boots skip the splash phase */
     bool     btnHeld     = false;
     uint32_t lastRefresh = 0;
     int      clicks      = 0;   /* multi-click accumulator */
@@ -602,7 +624,7 @@ static void tinylcdTaskFn(void* arg)
                 uint32_t due = lastRefresh + s_pages[cur].refreshMs;
                 wait = pdMS_TO_TICKS(due > now ? due - now : 1);
             }
-            if (s_standby > 0) {
+            if (s_standby > 0 && !TINYLCD_CANVAS_MODE) {
                 uint32_t off = s_lastActivity + (uint32_t)s_standby * 1000;
                 TickType_t w = pdMS_TO_TICKS(off > now ? off - now : 1);
                 if (w < wait) wait = w;
@@ -703,7 +725,7 @@ static void tinylcdTaskFn(void* arg)
 
         /* Standby enforcement: the timeout, and mode -2 swatting any wake
          * that slipped through (e.g. the mode changed under a lit screen). */
-        if (s_screenOn && s_standby > 0 &&
+        if (s_screenOn && s_standby > 0 && !TINYLCD_CANVAS_MODE &&
             now - s_lastActivity >= (uint32_t)s_standby * 1000)
             screenSet(false);
         if (s_standby == -2 && s_screenOn) screenSet(false);
