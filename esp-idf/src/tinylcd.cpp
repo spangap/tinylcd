@@ -742,9 +742,18 @@ static void tinylcdTaskFn(void* arg)
 
 static void cliPage(const char* args)
 {
-    if (cliWantsHelp(args)) {
+    if (!strcmp(args, "help")) {
         cliPrintf("%-*s list OLED pages / switch: page [next|prev|<name|#>]\n",
                   CLI_HELP_COL, "page [target]");
+        return;
+    }
+    if (cliWantsHelp(args)) {
+        cliPrintf("usage: page [next|prev|<name>|<#>]\n");
+        cliPrintf("  (none)  list the OLED pages; * marks the one showing\n");
+        cliPrintf("  next    show the next page\n");
+        cliPrintf("  prev    show the previous page\n");
+        cliPrintf("  <name>  show the page of that name\n");
+        cliPrintf("  <#>     show the page at that index (as listed)\n");
         return;
     }
     int count = s_pageCount.load();
